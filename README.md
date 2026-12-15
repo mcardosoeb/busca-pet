@@ -17,6 +17,20 @@ anda pelo bairro e o app vai **marcando as ruas por onde você já passou**, mos
    (o trecho pendente mais próximo andando pelas ruas, não em linha reta).
 5. **Ruas que faltam** lista cada rua com quanto falta e a distância até você; toque numa para vê-la no mapa.
 
+### Procurar em equipe 👥
+
+Toque em **👥**, digite seu nome e **crie o link da busca**. Mande o link (WhatsApp etc.) para quem
+vai ajudar. Quem abre o link digita o nome e entra na mesma busca:
+
+- todo mundo vê **onde cada pessoa está** (bolinha com o nome) e o **trajeto** de cada uma, na cor dela;
+- uma rua percorrida por qualquer pessoa fica **verde para todos** em poucos segundos;
+- a sugestão de próxima rua **evita ruas ao lado de outra pessoa**, para o grupo se espalhar;
+- sem internet, o app continua marcando e envia tudo quando a conexão volta.
+
+Isso usa o servidor em `server/` (veja *Rodar*).
+
+![Busca em equipe](docs/screenshot-dupla.png)
+
 Outras opções (botão **⋯**):
 
 - **Raio de visão** (15 / 25 / 40 m): quanto ao redor do seu trajeto conta como procurado.
@@ -37,13 +51,19 @@ A busca fica salva no navegador (`localStorage`): fechar ou recarregar a página
 
 ## Rodar
 
-É um site estático, sem build e sem dependências (Leaflet vem em `vendor/`).
+Sem build e sem dependências (Leaflet vem em `vendor/`). Precisa de Node 20+.
 
 ```bash
-npm start          # ou: python3 -m http.server 8080
-# abra http://localhost:8080
-npm test           # testes da lógica de ruas/cobertura/rotas (Node 20+)
+npm start          # servidor (app + busca em equipe) em http://localhost:8787
+npm test           # testes da lógica de ruas/cobertura/rotas
 ```
+
+O servidor (`server/server.js`) serve o app e a API da busca em equipe. Variáveis:
+`PORT` (padrão 8787) e `DATA_DIR` (onde salva as buscas, padrão `data/`; num servidor, use um
+volume persistente). Buscas sem atividade por 3 semanas são apagadas.
+
+O app também funciona como site estático (ex.: GitHub Pages) para busca individual; para a busca em
+equipe ele chama o servidor configurado em `js/config.js`.
 
 **No celular**, a localização só funciona em **HTTPS**. Publique a pasta em qualquer hospedagem
 estática (GitHub Pages, Netlify, Cloudflare Pages, Railway…) e abra pelo link. No celular, use
@@ -65,6 +85,9 @@ js/network.js         malha de ruas: trechos, índice espacial, cobertura, rota 
 js/osm.js             consulta e leitura do Overpass/OpenStreetMap
 js/geo.js             distâncias e projeção local
 js/storage.js         salvar/retomar a busca
+js/share.js           cliente da busca em equipe (envio em lotes + tempo real)
+js/config.js          endereço do servidor da busca em equipe
+server/server.js      servidor: API, tempo real (Server-Sent Events) e arquivos do app
 sw.js, manifest.webmanifest, icons/   PWA (instalável)
 test/network.test.js  testes
 ```
