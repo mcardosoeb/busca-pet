@@ -1,0 +1,15 @@
+{
+  "name": "Busca Pet — ruas já procuradas",
+  "short_name": "Busca Pet",
+  "description": "Registra por quais ruas você já passou procurando seu animal e mostra as que faltam.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#1f2933",
+  "lang": "pt-BR",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

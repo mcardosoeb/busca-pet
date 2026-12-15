@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f2933">
+  <title>Busca Pet — ruas já procuradas</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="map" aria-label="Mapa"></div>
+
+  <header id="topbar" hidden>
+    <div class="top-title">
+      <span id="pet-title">Busca</span>
+      <span id="gps-status" class="gps off">GPS parado</span>
+    </div>
+    <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+      <div id="progress-fill"></div>
+    </div>
+    <div class="top-stats">
+      <span><b id="stat-percent">0%</b> das ruas</span>
+      <span id="stat-km">0 m de 0 m</span>
+      <span id="stat-time">0 min</span>
+    </div>
+  </header>
+
+  <div id="map-buttons">
+    <button id="btn-follow" class="round" title="Centralizar em mim" aria-label="Centralizar em mim">◎</button>
+    <button id="btn-fit" class="round" title="Ver área toda" aria-label="Ver área toda" hidden>⤢</button>
+  </div>
+
+  <section id="panel">
+    <!-- Configuração de uma nova busca -->
+    <div id="view-setup">
+      <h1>🐾 Nova busca</h1>
+      <label class="field">Nome do animal
+        <input id="pet-name" type="text" placeholder="Ex.: Thor" autocomplete="off">
+      </label>
+      <label class="field">Tamanho da área
+        <select id="radius">
+          <option value="300">Raio de 300 m</option>
+          <option value="500" selected>Raio de 500 m</option>
+          <option value="1000">Raio de 1 km</option>
+          <option value="1500">Raio de 1,5 km</option>
+          <option value="2000">Raio de 2 km</option>
+        </select>
+      </label>
+      <label class="check"><input id="include-paths" type="checkbox"> Incluir trilhas, escadarias e caminhos de pedestre</label>
+      <p class="hint" id="center-hint">Centro da busca: toque no mapa onde o animal sumiu, ou use sua localização.</p>
+      <div class="row">
+        <button id="btn-use-location">📍 Minha localização</button>
+        <button id="btn-start" class="primary" disabled>Começar busca</button>
+      </div>
+    </div>
+
+    <!-- Busca em andamento -->
+    <div id="view-active" hidden>
+      <button id="next-box" class="next" type="button">Calculando próxima rua…</button>
+      <div class="row">
+        <button id="btn-track" class="primary">▶ Rastrear</button>
+        <button id="btn-list">Ruas que faltam</button>
+        <button id="btn-menu" aria-expanded="false" aria-label="Mais opções">⋯</button>
+      </div>
+      <div id="menu" hidden>
+        <label class="field inline">Raio de visão
+          <select id="cover-radius">
+            <option value="15">15 m (rua estreita / pouca visão)</option>
+            <option value="25">25 m (padrão)</option>
+            <option value="40">40 m (área aberta)</option>
+          </select>
+        </label>
+        <label class="check"><input id="show-covered" type="checkbox" checked> Mostrar ruas já procuradas</label>
+        <label class="check"><input id="simulate" type="checkbox"> Modo simulação (toque no mapa para “andar”)</label>
+        <div class="row">
+          <button id="btn-expand">Ampliar área (+500 m)</button>
+          <button id="btn-end" class="danger">Finalizar busca</button>
+        </div>
+        <p class="hint">Dica: toque e segure (ou clique) numa rua para marcá-la manualmente como procurada ou pendente.</p>
+      </div>
+    </div>
+
+    <div id="loading" hidden><span class="spinner"></span> <span id="loading-text">Carregando ruas…</span></div>
+  </section>
+
+  <aside id="list-drawer" hidden>
+    <div class="drawer-head">
+      <h2>Ruas que faltam <span id="list-count"></span></h2>
+      <button id="btn-close-list" class="round" aria-label="Fechar">✕</button>
+    </div>
+    <p class="hint">Ordenadas pela distância até você. Toque para ver no mapa.</p>
+    <ul id="list-pending"></ul>
+    <details>
+      <summary>Já procuradas (<span id="done-count">0</span>)</summary>
+      <ul id="list-done"></ul>
+    </details>
+  </aside>
+
+  <div id="legend">
+    <span><i class="sw pending"></i>Falta</span>
+    <span><i class="sw covered"></i>Procurada</span>
+    <span><i class="sw track"></i>Trajeto</span>
+    <span><i class="sw next"></i>Sugestão</span>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
