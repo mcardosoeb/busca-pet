@@ -1,9 +1,9 @@
 // Service worker: guarda os arquivos do app para abrir rápido e com conexão ruim.
 // Ruas e mapas vêm da rede; a busca ativa fica salva no localStorage.
-const CACHE = 'buscapet-v4';
+const CACHE = 'buscapet-v5';
 const APP_FILES = [
   './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon.svg',
-  'js/app.js', 'js/geo.js', 'js/network.js', 'js/osm.js', 'js/storage.js', 'js/share.js', 'js/config.js',
+  'js/app.js', 'js/geo.js', 'js/network.js', 'js/osm.js', 'js/storage.js', 'js/share.js', 'js/config.js', 'js/pets.js',
   'vendor/leaflet/leaflet.js', 'vendor/leaflet/leaflet.css',
 ];
 

@@ -31,6 +31,20 @@ Isso usa o servidor em `server/` (veja *Rodar*).
 
 ![Busca em equipe](docs/screenshot-dupla.png)
 
+### Pets perdidos 🐾
+
+O botão **🐾** (no mapa) abre um mural público dos animais perdidos num raio de 50 km:
+
+- cada anúncio tem foto, descrição, contato (opcional) e **o ponto onde o animal foi visto por último**,
+  que aparece no mapa com a foto dele;
+- qualquer pessoa pode tocar em **"Vi este animal"** e marcar onde o viu (pelo GPS ou no mapa): o ponto
+  "visto por último" é atualizado e o histórico de avistamentos aparece no anúncio e no mapa;
+- quem cadastrou (no mesmo aparelho) pode marcar **"Ele foi encontrado!"**, e o anúncio sai do mural;
+- o anúncio pode ser compartilhado por link e, se o dono tiver uma busca em equipe, traz o botão
+  "Ajudar na busca".
+
+![Mural de pets perdidos](docs/screenshot-pets-lista.png)
+
 Outras opções (botão **⋯**):
 
 - **Raio de visão** (15 / 25 / 40 m): quanto ao redor do seu trajeto conta como procurado.
@@ -60,7 +74,7 @@ npm test           # testes da lógica de ruas/cobertura/rotas
 
 O servidor (`server/server.js`) serve o app e a API da busca em equipe. Variáveis:
 `PORT` (padrão 8787) e `DATA_DIR` (onde salva as buscas, padrão `data/`; num servidor, use um
-volume persistente). Buscas sem atividade por 3 semanas são apagadas.
+volume persistente). Buscas sem atividade por 3 semanas são apagadas; anúncios saem do mural após 4 meses sem novidades.
 
 O app também funciona como site estático (ex.: GitHub Pages) para busca individual; para a busca em
 equipe ele chama o servidor configurado em `js/config.js`.
@@ -87,7 +101,9 @@ js/geo.js             distâncias e projeção local
 js/storage.js         salvar/retomar a busca
 js/share.js           cliente da busca em equipe (envio em lotes + tempo real)
 js/config.js          endereço do servidor da busca em equipe
+js/pets.js            mural de pets perdidos
 server/server.js      servidor: API, tempo real (Server-Sent Events) e arquivos do app
+server/pets.js        API do mural (cadastro, fotos, avistamentos, encontrado)
 sw.js, manifest.webmanifest, icons/   PWA (instalável)
 test/network.test.js  testes
 ```

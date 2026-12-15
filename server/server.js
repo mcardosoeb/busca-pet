@@ -9,6 +9,8 @@ import { randomBytes } from 'node:crypto';
 import { readFile, writeFile, rename, mkdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { sendJson, readBody, isNum } from './util.js';
+import { createPetsModule } from './pets.js';
 
 const PORT = Number(process.env.PORT) || 8787;
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,6 +59,7 @@ setInterval(persist, 10000).unref();
 for (const sig of ['SIGTERM', 'SIGINT']) {
   process.on(sig, async () => {
     await persist();
+    await pets.persist();
     process.exit(0);
   });
 }
@@ -74,35 +77,7 @@ function cors(res) {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 }
 
-function sendJson(res, status, body) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-  res.end(JSON.stringify(body));
-}
-
-function readBody(req, limit) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > limit) {
-        reject(Object.assign(new Error('Dados grandes demais'), { status: 413 }));
-        req.destroy();
-      } else chunks.push(c);
-    });
-    req.on('end', () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}'));
-      } catch {
-        reject(Object.assign(new Error('JSON inválido'), { status: 400 }));
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
 const cleanName = (n) => String(n || '').trim().slice(0, 30) || 'Ajudante';
-const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 function validWays(ways) {
   return Array.isArray(ways) && ways.length > 0 && ways.every(
@@ -320,6 +295,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'OPTIONS') return res.writeHead(204).end();
       if (pathname === '/api/health') return sendJson(res, 200, { ok: true, searches: searches.size });
       const parts = pathname.split('/').filter(Boolean);
+      if (parts[1] === 'pets') return await pets.handle(req, res, parts);
       if (parts[1] !== 'searches') return sendJson(res, 404, { error: 'Rota desconhecida' });
       return await handleApi(req, res, parts);
     }
@@ -331,5 +307,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+const pets = createPetsModule(DATA_DIR);
 await load();
+await pets.load();
 server.listen(PORT, () => console.log(`Busca Pet ouvindo na porta ${PORT}`));

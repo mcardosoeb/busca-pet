@@ -33,6 +33,7 @@
   </header>
 
   <div id="map-buttons">
+    <button id="btn-pets" class="round pets-btn" title="Pets perdidos" aria-label="Pets perdidos">🐾</button>
     <button id="btn-follow" class="round" title="Centralizar em mim" aria-label="Centralizar em mim">◎</button>
     <button id="btn-fit" class="round" title="Ver área toda" aria-label="Ver área toda" hidden>⤢</button>
   </div>
@@ -59,6 +60,7 @@
         <button id="btn-use-location">📍 Minha localização</button>
         <button id="btn-start" class="primary" disabled>Começar busca</button>
       </div>
+      <button id="btn-pets-setup" class="wide pets-link">🐾 Ver pets perdidos na região</button>
     </div>
 
     <!-- Busca em andamento -->
@@ -143,6 +145,72 @@
         <p id="sync-status" class="hint"></p>
       </div>
     </div>
+  </div>
+
+  <!-- Mural de pets perdidos -->
+  <aside id="pets-drawer" hidden>
+    <div class="drawer-head">
+      <button id="btn-pets-back" class="round" aria-label="Voltar" hidden>←</button>
+      <h2 id="pets-title">Pets perdidos</h2>
+      <button id="btn-close-pets" class="round" aria-label="Fechar">✕</button>
+    </div>
+
+    <div id="pets-list-view">
+      <p class="hint" id="pets-hint">Animais perdidos perto daqui, com o lugar onde foram vistos por último.</p>
+      <div class="row">
+        <button id="btn-pet-new" class="primary">+ Cadastrar pet perdido</button>
+        <button id="btn-pets-map">Ver no mapa</button>
+      </div>
+      <ul id="pets-list"></ul>
+    </div>
+
+    <div id="pet-detail-view" hidden></div>
+
+    <form id="pet-form" hidden>
+      <p class="hint">O cadastro aparece para qualquer pessoa que abrir o app nesta região.</p>
+      <label class="field">Nome do animal *
+        <input id="pf-name" type="text" maxlength="40" required placeholder="Ex.: Thor">
+      </label>
+      <label class="field">Espécie
+        <select id="pf-species">
+          <option value="cachorro">Cachorro</option>
+          <option value="gato">Gato</option>
+          <option value="outro">Outro</option>
+        </select>
+      </label>
+      <label class="field">Como ele é
+        <textarea id="pf-desc" maxlength="600" rows="3" placeholder="Cor, porte, coleira, se é arisco…"></textarea>
+      </label>
+      <label class="field">Foto
+        <input id="pf-photo" type="file" accept="image/*">
+      </label>
+      <img id="pf-photo-preview" alt="" hidden>
+      <label class="field">Contato (telefone / WhatsApp)
+        <input id="pf-contact" type="tel" maxlength="80" placeholder="Ex.: (44) 99999-0000">
+      </label>
+      <p class="hint warn">O contato fica visível para todos. Deixe em branco se preferir.</p>
+      <fieldset class="field">
+        <legend>Onde foi visto por último *</legend>
+        <p id="pf-place" class="hint">Nenhum lugar escolhido.</p>
+        <div class="row">
+          <button type="button" id="pf-place-here">📍 Onde estou</button>
+          <button type="button" id="pf-place-map">Escolher no mapa</button>
+        </div>
+      </fieldset>
+      <label class="field">Quando
+        <input id="pf-when" type="datetime-local">
+      </label>
+      <label class="field">Detalhe do lugar
+        <input id="pf-note" type="text" maxlength="200" placeholder="Ex.: saiu pelo portão da Rua X">
+      </label>
+      <label class="check" id="pf-link-wrap" hidden><input id="pf-link" type="checkbox" checked> Mostrar o link da minha busca em equipe para quem quiser ajudar</label>
+      <button id="pf-submit" type="submit" class="primary wide">Publicar no mural</button>
+    </form>
+  </aside>
+
+  <div id="pick-banner" hidden>
+    <span id="pick-text">Toque no mapa para escolher o lugar.</span>
+    <button id="btn-pick-cancel">Cancelar</button>
   </div>
 
   <div id="legend">

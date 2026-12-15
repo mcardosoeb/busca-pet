@@ -6,6 +6,7 @@ import { loadSearch, saveSearch, clearSearch } from './storage.js';
 import {
   SharedSession, createShared, joinShared, fetchSnapshot, shareLink, codeFromUrl, clearCodeFromUrl,
 } from './share.js';
+import { initPets } from './pets.js';
 
 const COLORS = { pending: '#e5484d', covered: '#30a46c', track: '#0090ff', next: '#8e4ec6' };
 const MAX_ACCURACY = 35; // m: leituras de GPS piores que isso não marcam ruas
@@ -34,6 +35,7 @@ let share = null; // SharedSession quando a busca é compartilhada
 let shareStatus = 'offline';
 const mates = new Map(); // id -> { info, marker, line }
 const STALE_MS = 3 * 60 * 1000; // posição de outra pessoa mais velha que isso é "parada"
+let pickResolve = null; // escolha de um ponto no mapa (mural de pets)
 
 // ---------- Mapa ----------
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(DEFAULT_CENTER, 15);
@@ -444,6 +446,10 @@ setInterval(() => {
 
 // ---------- Cliques no mapa ----------
 function onMapClick(latlon, isLongPress) {
+  if (pickResolve) {
+    finishPick(latlon);
+    return;
+  }
   if (!net) {
     setPendingCenter(latlon, 'no ponto tocado');
     return;
@@ -961,6 +967,59 @@ $('#btn-join').addEventListener('click', async () => {
   }
 });
 
+// ---------- Mural de pets perdidos ----------
+function pickOnMap(text) {
+  finishPick(null);
+  $('#pick-text').textContent = text;
+  $('#pick-banner').hidden = false;
+  setFollow(false);
+  return new Promise((resolve) => { pickResolve = resolve; });
+}
+
+function finishPick(latlon) {
+  $('#pick-banner').hidden = true;
+  const resolve = pickResolve;
+  pickResolve = null;
+  if (resolve) resolve(latlon);
+}
+$('#btn-pick-cancel').addEventListener('click', () => finishPick(null));
+
+/** Posição atual: a do rastreamento, se recente; senão pede ao GPS. */
+function locateOnce() {
+  if (lastFix && Date.now() - lastFix.time < 60000) return Promise.resolve(lastFix.latlon);
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('Este navegador não oferece localização.'));
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const latlon = [pos.coords.latitude, pos.coords.longitude];
+        updateFix(latlon, pos.coords.accuracy, Date.now());
+        resolve(latlon);
+      },
+      (err) => reject(new Error(geoErrorMessage(err))),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
+    );
+  });
+}
+
+function appLink(params) {
+  const url = new URL(location.href);
+  url.search = '';
+  url.hash = '';
+  for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v);
+  return url.toString();
+}
+
+const pets = initPets({
+  map,
+  toast,
+  getPosition: currentPosition,
+  locate: locateOnce,
+  getShared: () => search?.shared || null,
+  pick: pickOnMap,
+  shareLinkFor: appLink,
+  prefill: () => (search ? { name: search.petName, place: search.center, placeLabel: 'Centro da sua busca' } : {}),
+});
+
 // ---------- Persistência ----------
 function saveNow() {
   clearTimeout(saveTimer);
@@ -985,6 +1044,13 @@ function init() {
     startSearch();
   } else {
     showSetup();
+  }
+  const petLink = new URLSearchParams(location.search).get('pet');
+  if (petLink && /^[\w-]{6,20}$/.test(petLink)) {
+    const url = new URL(location.href);
+    url.searchParams.delete('pet');
+    history.replaceState(null, '', url);
+    pets.openById(petLink);
   }
   if (invite && !(hasSaved && saved.shared?.code === invite)) {
     openJoinDialog(invite, hasSaved);

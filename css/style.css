@@ -195,3 +195,68 @@ button.wide { width: 100%; }
   white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / .25);
 }
 .mate.stale .mate-dot, .mate.stale .mate-name { opacity: .55; }
+
+/* Pets perdidos */
+button.round.pets-btn { font-size: 22px; }
+button.pets-link { margin-top: 10px; background: #fff7ed; border-color: #fed7aa; color: #9a3412; }
+#pets-drawer {
+  position: fixed; inset: 0; z-index: 1100; background: var(--bg);
+  padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px calc(14px + var(--safe-bottom));
+  overflow-y: auto;
+}
+@media (min-width: 760px) { #pets-drawer { left: auto; width: 420px; box-shadow: -4px 0 18px rgb(0 0 0 / .15); } }
+#pets-drawer .drawer-head { gap: 8px; margin-bottom: 6px; }
+#pets-drawer .drawer-head h2 { flex: 1; }
+#pets-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.pet-card {
+  display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 4px 12px; align-items: center;
+  padding: 12px 2px; border-bottom: 1px solid var(--line); cursor: pointer;
+}
+.pet-card:active { background: #f5f7fa; }
+.pet-thumb {
+  width: 72px; height: 72px; border-radius: 12px; object-fit: cover; background: #f1e7dc;
+  display: grid; place-items: center; font-size: 30px; grid-row: span 3;
+}
+.pet-name { font-weight: 700; font-size: 17px; }
+.pet-meta { font-size: 13px; color: var(--muted); }
+.pet-where { font-size: 13px; color: #9a3412; font-weight: 600; }
+.pet-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; background: #f1e7dc; }
+.pet-photo.none { height: 140px; display: grid; place-items: center; font-size: 56px; }
+.pet-detail h3 { margin: 14px 0 4px; font-size: 22px; }
+.pet-detail p { font-size: 15px; line-height: 1.45; margin: 6px 0; overflow-wrap: anywhere; }
+.pet-badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #fee4e2; color: #b42318; }
+.pet-badge.found { background: #dff3e8; color: #1a7f4b; }
+.pet-box { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-size: 15px; }
+.pet-detail .actions { display: grid; gap: 8px; margin-top: 12px; }
+.pet-detail .actions a.button {
+  display: block; text-align: center; text-decoration: none; color: inherit;
+  border: 1px solid var(--line); background: #f5f7fa; border-radius: 10px; padding: 12px 14px;
+}
+.sightings { list-style: none; padding: 0; margin: 6px 0; }
+.sightings li { font-size: 14px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.sightings small { color: var(--muted); display: block; }
+#pet-form textarea {
+  padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; color: var(--ink); resize: vertical;
+}
+#pet-form fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px 12px; }
+#pet-form legend { padding: 0 4px; }
+#pf-photo-preview { width: 120px; height: 120px; object-fit: cover; border-radius: 12px; margin: -4px 0 10px; }
+.hint.warn { color: #9a6700; margin-top: -6px; }
+#pick-banner {
+  position: fixed; top: calc(env(safe-area-inset-top, 0px) + 10px); left: 10px; right: 10px; z-index: 1150;
+  display: flex; gap: 10px; align-items: center; justify-content: space-between;
+  background: #9a3412; color: #fff; border-radius: 12px; padding: 8px 8px 8px 14px; font-weight: 600;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .25);
+}
+#pick-banner button { background: #fff; color: #9a3412; border: 0; min-height: 40px; }
+.pet-marker { display: flex; flex-direction: column; align-items: center; }
+.pet-marker .pin {
+  width: 46px; height: 46px; border-radius: 50%; border: 3px solid #ea580c; background: #fff center / cover no-repeat;
+  box-shadow: 0 2px 6px rgb(0 0 0 / .35); display: grid; place-items: center; font-size: 22px;
+}
+.pet-marker .tag {
+  margin-top: 2px; background: #ea580c; color: #fff; font: 700 12px/1.2 system-ui, sans-serif;
+  padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+}
+.sighting-dot { width: 12px; height: 12px; border-radius: 50%; background: #ea580c; border: 2px solid #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .4); }
+.leaflet-popup-content .pet-pop img { width: 100%; max-height: 100px; object-fit: cover; border-radius: 8px; }
