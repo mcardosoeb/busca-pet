@@ -145,3 +145,23 @@ test('consulta do Overpass inclui caminhos só quando pedido', () => {
   assert.ok(!buildQuery(CENTER, 500, false).includes('footway|'));
   assert.ok(buildQuery(CENTER, 500, true).includes('footway'));
 });
+
+test('parseOverpass lê "out geom" e descarta calçadas e vias privadas', () => {
+  const geom = (pts) => pts.map(([lat, lon]) => ({ lat, lon }));
+  const ways = parseOverpass({
+    elements: [
+      { type: 'way', id: 1, nodes: [10, 11], geometry: geom([[-24.08, -54.25], [-24.081, -54.25]]), tags: { highway: 'residential', name: 'Rua B' } },
+      { type: 'way', id: 2, nodes: [12, 13], geometry: geom([[-24.08, -54.26], [-24.081, -54.26]]), tags: { highway: 'footway', footway: 'sidewalk' } },
+      { type: 'way', id: 3, nodes: [14, 15], geometry: geom([[-24.08, -54.27], [-24.081, -54.27]]), tags: { highway: 'service', access: 'private' } },
+    ],
+  });
+  assert.deepEqual(ways.map((w) => w.id), [1]);
+  assert.deepEqual(ways[0].nodeIds, [10, 11]);
+  assert.deepEqual(ways[0].coords[0], [-24.08, -54.25]);
+});
+
+test('consulta usa retângulo que contém o círculo da busca', () => {
+  const q = buildQuery([-24.08, -54.25], 1000, false);
+  assert.match(q, /\(-24\.08898\d*,-54\.2598\d*,-24\.07101\d*,-54\.24016\d*\)/);
+  assert.match(q, /out body geom/);
+});

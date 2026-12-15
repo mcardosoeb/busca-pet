@@ -159,7 +159,7 @@ $('#btn-start').addEventListener('click', async () => {
   $('#btn-start').disabled = true;
   setLoading('Baixando as ruas da região (OpenStreetMap)…');
   try {
-    const ways = await fetchStreets(pendingCenter, radius, includePaths);
+    const ways = await fetchStreets(pendingCenter, radius, includePaths, { onProgress: setLoading });
     search = {
       version: 1,
       petName: $('#pet-name').value.trim(),
@@ -573,7 +573,7 @@ $('#btn-expand').addEventListener('click', async () => {
   $('#btn-expand').disabled = true;
   setLoading('Baixando ruas da área ampliada…');
   try {
-    const ways = await fetchStreets(search.center, newRadius, search.includePaths);
+    const ways = await fetchStreets(search.center, newRadius, search.includePaths, { onProgress: setLoading });
     search.covered = net.coveredIds();
     search.ways = ways;
     search.radius = newRadius;
