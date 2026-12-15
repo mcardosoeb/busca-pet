@@ -159,3 +159,39 @@ details summary { padding: 14px 4px; cursor: pointer; color: var(--muted); }
   width: 18px; height: 18px; border-radius: 50%;
   background: var(--track); border: 3px solid #fff; box-shadow: 0 0 0 2px rgb(0 144 255 / .35), 0 1px 4px rgb(0 0 0 / .3);
 }
+
+/* Busca compartilhada */
+.top-pills { display: flex; gap: 6px; align-items: center; }
+button.gps.team { min-height: 0; border: 0; cursor: pointer; background: #e6f4fe; color: #0b5cad; }
+button.gps.team.offline { background: #fff1d6; color: #9a6700; }
+.row > #btn-share { flex: 0 0 52px; font-size: 20px; }
+.modal {
+  position: fixed; inset: 0; z-index: 1150; background: rgb(15 23 31 / .45);
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.modal-card {
+  background: var(--bg); width: 100%; max-width: 460px; max-height: 90vh; overflow-y: auto;
+  border-radius: var(--radius) var(--radius) 0 0;
+  padding: 16px 16px calc(16px + var(--safe-bottom));
+}
+@media (min-width: 760px) { .modal { align-items: center; } .modal-card { border-radius: var(--radius); } }
+.modal-card p { font-size: 15px; line-height: 1.45; }
+.modal-card h3 { font-size: 15px; margin: 18px 0 6px; }
+button.wide { width: 100%; }
+.share-link input {
+  width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 10px;
+  font-size: 15px; background: #f5f7fa; color: var(--ink);
+}
+#team-list { list-style: none; margin: 0; padding: 0; }
+#team-list li { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--line); }
+#team-list .dot { width: 14px; height: 14px; border-radius: 50%; flex: none; }
+#team-list .who { flex: 1; font-weight: 600; }
+#team-list .when { color: var(--muted); font-size: 13px; }
+.sw.team { background: linear-gradient(90deg, #f76b15 0 33%, #8e4ec6 33% 66%, #12a594 66%); }
+.mate { display: flex; flex-direction: column; align-items: center; transform: translateY(-4px); }
+.mate-dot { width: 16px; height: 16px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .35); }
+.mate-name {
+  margin-top: 2px; font: 600 12px/1.2 system-ui, sans-serif; color: #fff; padding: 2px 6px; border-radius: 6px;
+  white-space: nowrap; box-shadow: 0 1px 3px rgb(0 0 0 / .25);
+}
+.mate.stale .mate-dot, .mate.stale .mate-name { opacity: .55; }

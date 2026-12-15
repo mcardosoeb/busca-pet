@@ -12,13 +12,16 @@ const ROUNDS = 2;
 const REQUEST_TIMEOUT = 35000; // ms por tentativa
 
 // Vias onde dá para andar procurando um animal.
+// "trunk" = rodovias/vias expressas; em cidades pequenas costumam ser as avenidas principais
+// (ex.: uma BR atravessando o centro).
 const STREET_TYPES = [
-  'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link',
+  'trunk', 'trunk_link', 'primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link',
   'unclassified', 'residential', 'living_street', 'pedestrian', 'service', 'road',
 ];
 const PATH_TYPES = ['footway', 'path', 'steps', 'track', 'cycleway', 'bridleway'];
 
 export const HIGHWAY_LABELS = {
+  trunk: 'avenida', trunk_link: 'acesso',
   primary: 'avenida', primary_link: 'acesso', secondary: 'avenida', secondary_link: 'acesso',
   tertiary: 'rua', tertiary_link: 'acesso', unclassified: 'rua', residential: 'rua',
   living_street: 'rua', pedestrian: 'calçadão', service: 'via de serviço', road: 'rua',

@@ -165,3 +165,15 @@ test('consulta usa retângulo que contém o círculo da busca', () => {
   assert.match(q, /\(-24\.08898\d*,-54\.2598\d*,-24\.07101\d*,-54\.24016\d*\)/);
   assert.match(q, /out body geom/);
 });
+
+test('com outra pessoa por perto, sugere ruas longe dela', () => {
+  const net = new StreetNetwork(gridWays(), CENTER, 10000);
+  for (const p of net.pieces) if (p.name !== 'Rua V0' && p.name !== 'Rua V4') net.setCovered(p.idx, true);
+  const here = proj.toLatLon([0, 0]);
+  // Sozinho: as duas ficam a 200 m; com alguém na V0, vai para a V4.
+  const mate = proj.toLatLon([-200, 0]);
+  assert.equal(net.suggestNext(here, [mate]).piece.name, 'Rua V4');
+  // Se só sobrou rua perto da outra pessoa, ainda sugere.
+  for (const p of net.pieces) if (p.name === 'Rua V4') net.setCovered(p.idx, true);
+  assert.equal(net.suggestNext(here, [mate]).piece.name, 'Rua V0');
+});

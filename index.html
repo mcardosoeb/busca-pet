@@ -17,7 +17,10 @@
   <header id="topbar" hidden>
     <div class="top-title">
       <span id="pet-title">Busca</span>
-      <span id="gps-status" class="gps off">GPS parado</span>
+      <span class="top-pills">
+        <button id="team-status" class="gps team" hidden type="button">👥 1</button>
+        <span id="gps-status" class="gps off">GPS parado</span>
+      </span>
     </div>
     <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100">
       <div id="progress-fill"></div>
@@ -64,6 +67,7 @@
       <div class="row">
         <button id="btn-track" class="primary">▶ Rastrear</button>
         <button id="btn-list">Ruas que faltam</button>
+        <button id="btn-share" aria-label="Procurar junto">👥</button>
         <button id="btn-menu" aria-expanded="false" aria-label="Mais opções">⋯</button>
       </div>
       <div id="menu" hidden>
@@ -100,11 +104,53 @@
     </details>
   </aside>
 
+  <div id="share-dialog" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="share-title">
+    <div class="modal-card">
+      <div class="drawer-head">
+        <h2 id="share-title">Procurar junto</h2>
+        <button id="btn-close-share" class="round" aria-label="Fechar">✕</button>
+      </div>
+
+      <!-- Criar convite -->
+      <div id="share-create">
+        <p>Gere um link e mande para quem vai procurar com você. Cada pessoa vê onde as outras estão,
+          e as ruas que qualquer uma percorrer ficam verdes para todas.</p>
+        <label class="field">Seu nome <input id="share-name" type="text" maxlength="30" placeholder="Ex.: Maria" autocomplete="given-name"></label>
+        <button id="btn-share-create" class="primary wide">Criar link da busca</button>
+      </div>
+
+      <!-- Entrar por convite -->
+      <div id="share-join" hidden>
+        <p id="join-text">Você foi convidado para uma busca.</p>
+        <p id="join-warning" class="hint" hidden>A busca que está neste aparelho será substituída por esta.</p>
+        <label class="field">Seu nome <input id="join-name" type="text" maxlength="30" placeholder="Ex.: João" autocomplete="given-name"></label>
+        <div class="row">
+          <button id="btn-join-cancel">Agora não</button>
+          <button id="btn-join" class="primary">Entrar na busca</button>
+        </div>
+      </div>
+
+      <!-- Busca já compartilhada -->
+      <div id="share-active" hidden>
+        <p>Mande este link para mais gente entrar na busca:</p>
+        <div class="share-link"><input id="share-link" type="text" readonly></div>
+        <div class="row">
+          <button id="btn-copy-link">Copiar link</button>
+          <button id="btn-send-link" class="primary">Enviar…</button>
+        </div>
+        <h3>Quem está procurando</h3>
+        <ul id="team-list"></ul>
+        <p id="sync-status" class="hint"></p>
+      </div>
+    </div>
+  </div>
+
   <div id="legend">
     <span><i class="sw pending"></i>Falta</span>
     <span><i class="sw covered"></i>Procurada</span>
     <span><i class="sw track"></i>Trajeto</span>
     <span><i class="sw next"></i>Sugestão</span>
+    <span id="legend-team" hidden><i class="sw team"></i>Equipe</span>
   </div>
 
   <div id="toast" role="status" aria-live="polite"></div>

@@ -2,10 +2,12 @@
   "name": "busca-pet",
   "version": "0.1.0",
   "private": true,
+  "engines": { "node": ">=20" },
   "description": "App web para busca de animais perdidos: registra as ruas já percorridas e mostra as que faltam.",
   "type": "module",
   "scripts": {
-    "start": "python3 -m http.server 8080",
+    "start": "node server/server.js",
+    "static": "python3 -m http.server 8080",
     "test": "node --test test/*.test.js"
   }
 }

@@ -3,6 +3,9 @@ import { fetchStreets } from './osm.js';
 import { StreetNetwork } from './network.js';
 import { haversine, formatDistance } from './geo.js';
 import { loadSearch, saveSearch, clearSearch } from './storage.js';
+import {
+  SharedSession, createShared, joinShared, fetchSnapshot, shareLink, codeFromUrl, clearCodeFromUrl,
+} from './share.js';
 
 const COLORS = { pending: '#e5484d', covered: '#30a46c', track: '#0090ff', next: '#8e4ec6' };
 const MAX_ACCURACY = 35; // m: leituras de GPS piores que isso não marcam ruas
@@ -27,6 +30,10 @@ let pendingCenter = null;
 let saveTimer = null;
 let suggestTimer = null;
 let lastSuggestion = null;
+let share = null; // SharedSession quando a busca é compartilhada
+let shareStatus = 'offline';
+const mates = new Map(); // id -> { info, marker, line }
+const STALE_MS = 3 * 60 * 1000; // posição de outra pessoa mais velha que isso é "parada"
 
 // ---------- Mapa ----------
 const map = L.map('map', { zoomControl: false, attributionControl: true }).setView(DEFAULT_CENTER, 15);
@@ -208,6 +215,7 @@ function startSearch() {
   updateStats();
   updateSuggestion();
   syncLayout();
+  if (search.shared && !share) connectShared();
 }
 
 function pieceStyle(covered) {
@@ -272,7 +280,7 @@ function updateSuggestion() {
     box.innerHTML = 'Toque em <b>▶ Rastrear</b> para registrar por onde você passa e receber sugestões de ruas novas.';
     return;
   }
-  const s = net.suggestNext(from);
+  const s = net.suggestNext(from, activeMatePositions());
   lastSuggestion = s;
   if (!s) return;
   suggestionLine.setLatLngs(s.path);
@@ -295,6 +303,7 @@ function updateFix(latlon, accuracy, time) {
   accuracyCircle.setLatLng(latlon).setRadius(accuracy || 0).addTo(map);
   setFollow(follow);
   if (follow && net) map.panTo(latlon, { animate: true });
+  if (share && tracking) share.setPosition(latlon, accuracy);
 }
 
 /** Registra uma posição aceita: marca ruas, cresce o trajeto, atualiza tudo. */
@@ -302,13 +311,17 @@ function recordMove(latlon, time) {
   // Só interpola a partir do ponto anterior se ele for recente (evita "pintar" ruas após pausas longas).
   const from = lastTrackPoint && time - lastTrackPoint.time < 120000 ? lastTrackPoint.latlon : null;
   const newly = net.walk(from, latlon, search.coverRadius);
-  if (newly.length) restylePieces(newly);
+  if (newly.length) {
+    restylePieces(newly);
+    share?.setCovered(newly.map((i) => net.pieces[i].id), true);
+  }
 
   if (!lastTrackPoint || haversine(lastTrackPoint.latlon, latlon) >= MIN_STEP) {
     const p = [round6(latlon[0]), round6(latlon[1]), time];
     search.track.push(p);
     trackLine.addLatLng([p[0], p[1]]);
     lastTrackPoint = { latlon, time };
+    share?.addTrackPoint(latlon);
   }
   updateStats();
   scheduleSuggestion();
@@ -373,6 +386,7 @@ function startTracking() {
   }
   requestWakeLock();
   updateSuggestion();
+  share?.setTracking(true);
 }
 
 function stopTracking() {
@@ -388,6 +402,7 @@ function stopTracking() {
   releaseWakeLock();
   updateStats();
   saveNow();
+  share?.setTracking(false);
 }
 
 $('#btn-track').addEventListener('click', () => (tracking ? stopTracking() : startTracking()));
@@ -477,6 +492,7 @@ function openStreetPopup(piece, latlon) {
   btn.addEventListener('click', () => {
     const changed = wayPieces.filter((p) => net.setCovered(p.idx, !allCovered)).map((p) => p.idx);
     restylePieces(changed);
+    share?.setCovered(changed.map((i) => net.pieces[i].id), !allCovered);
     map.closePopup();
     updateStats();
     updateSuggestion();
@@ -574,6 +590,10 @@ $('#btn-expand').addEventListener('click', async () => {
   setLoading('Baixando ruas da área ampliada…');
   try {
     const ways = await fetchStreets(search.center, newRadius, search.includePaths, { onProgress: setLoading });
+    if (share) {
+      setLoading('Enviando a área nova para quem está na busca…');
+      await share.updateArea(newRadius, ways);
+    }
     search.covered = net.coveredIds();
     search.ways = ways;
     search.radius = newRadius;
@@ -590,8 +610,16 @@ $('#btn-expand').addEventListener('click', async () => {
 
 $('#btn-end').addEventListener('click', () => {
   const name = search.petName || 'o animal';
-  if (!confirm(`Finalizar a busca por ${name}? O registro das ruas procuradas será apagado deste aparelho.`)) return;
+  const msg = search.shared
+    ? `Sair da busca por ${name} neste aparelho? Quem continua procurando não perde nada, e você pode voltar pelo mesmo link.`
+    : `Finalizar a busca por ${name}? O registro das ruas procuradas será apagado deste aparelho.`;
+  if (!confirm(msg)) return;
+  endSearchLocally();
+});
+
+function endSearchLocally() {
   stopTracking();
+  disconnectShared();
   clearSearch();
   search = null;
   net = null;
@@ -608,6 +636,329 @@ $('#btn-end').addEventListener('click', () => {
   map.removeLayer(areaCircle);
   map.removeLayer(centerMarker);
   showSetup();
+}
+
+// ---------- Busca compartilhada ----------
+function activeMatePositions() {
+  const now = Date.now();
+  return [...mates.values()]
+    .filter(({ info }) => info.pos && info.tracking && now - info.pos.at < STALE_MS)
+    .map(({ info }) => [info.pos.lat, info.pos.lon]);
+}
+
+function connectShared() {
+  share = new SharedSession(search.shared, {
+    onEvent: onSharedEvent,
+    onStatus: (st) => {
+      if (st === 'gone') {
+        toast('Esta busca compartilhada não existe mais no servidor. Ela continua só neste aparelho.', 6000);
+        disconnectShared();
+        delete search.shared;
+        saveNow();
+        return;
+      }
+      shareStatus = st;
+      renderTeam();
+    },
+    onReconnect: () => refreshFromServer().catch(() => {}),
+  });
+  share.connect();
+  $('#team-status').hidden = false;
+  $('#legend-team').hidden = false;
+  // Estado inicial (outras pessoas, trajetos, ruas marcadas enquanto este aparelho estava fechado).
+  refreshFromServer().catch((err) => console.warn('Snapshot falhou', err));
+  renderTeam();
+  syncLayout();
+}
+
+function disconnectShared() {
+  share?.close();
+  share = null;
+  for (const m of mates.values()) {
+    map.removeLayer(m.marker);
+    map.removeLayer(m.line);
+  }
+  mates.clear();
+  $('#team-status').hidden = true;
+  $('#legend-team').hidden = true;
+}
+
+/** Busca o estado completo no servidor e alinha este aparelho com ele. */
+async function refreshFromServer() {
+  const snap = await fetchSnapshot(search.shared.code);
+  if (!share) return;
+  if (snap.areaVersion !== search.areaVersion) {
+    search.areaVersion = snap.areaVersion;
+    search.ways = snap.ways;
+    search.radius = snap.radius;
+    search.covered = snap.covered;
+    rebuildNetworkKeepingView();
+  } else {
+    applyServerCovered(new Set(snap.covered));
+  }
+  for (const p of snap.participants) {
+    if (p.id === search.shared.pid) continue;
+    upsertMate(p, snap.tracks[p.id] || [], true);
+  }
+  renderTeam();
+}
+
+function applyServerCovered(serverSet) {
+  // Mudanças minhas ainda não enviadas prevalecem; o resto segue o servidor.
+  const pending = share?.changes || new Map();
+  const changed = [];
+  for (const piece of net.pieces) {
+    if (pending.has(piece.id)) continue;
+    if (net.setCovered(piece.idx, serverSet.has(piece.id))) changed.push(piece.idx);
+  }
+  if (changed.length) {
+    restylePieces(changed);
+    updateStats();
+    scheduleSuggestion();
+    scheduleSave();
+  }
+}
+
+function rebuildNetworkKeepingView() {
+  const view = { center: map.getCenter(), zoom: map.getZoom() };
+  startSearch(); // com share já ativo, não reconecta
+  map.setView(view.center, view.zoom, { animate: false });
+  saveNow();
+}
+
+function onSharedEvent(ev) {
+  if (!net || !search?.shared) return;
+  if (ev.type === 'update') {
+    const changed = [];
+    for (const [id, value] of ev.changes || []) {
+      const idx = net.byId.get(id);
+      if (idx !== undefined && net.setCovered(idx, !!value)) changed.push(idx);
+    }
+    if (changed.length) {
+      restylePieces(changed);
+      updateStats();
+      scheduleSuggestion();
+      scheduleSave();
+    }
+    if (ev.by.id !== search.shared.pid) upsertMate(ev.by, ev.track || [], false);
+    renderTeam();
+  } else if (ev.type === 'join') {
+    if (ev.participant.id === search.shared.pid) return;
+    upsertMate(ev.participant, [], true);
+    toast(`${ev.participant.name} entrou na busca.`);
+    renderTeam();
+  } else if (ev.type === 'area') {
+    toast('A área da busca foi ampliada por outra pessoa. Atualizando…');
+    refreshFromServer().catch(() => {});
+  }
+}
+
+function mateIcon(info) {
+  const stale = !info.pos || Date.now() - info.pos.at > STALE_MS || !info.tracking;
+  const name = escapeHtml(info.name);
+  return L.divIcon({
+    className: '',
+    html: `<div class="mate${stale ? ' stale' : ''}"><div class="mate-dot" style="background:${info.color}"></div>`
+      + `<div class="mate-name" style="background:${info.color}">${name}</div></div>`,
+    iconSize: [0, 0],
+    iconAnchor: [0, 8],
+  });
+}
+
+function upsertMate(info, trackPoints, replaceTrack) {
+  let m = mates.get(info.id);
+  if (!m) {
+    m = {
+      info,
+      marker: L.marker([0, 0], { interactive: false, keyboard: false, zIndexOffset: 500 }),
+      line: L.polyline([], { color: info.color, weight: 2, opacity: 0.85, renderer, interactive: false }).addTo(map),
+    };
+    mates.set(info.id, m);
+  }
+  m.info = info;
+  if (replaceTrack) m.line.setLatLngs(trackPoints);
+  else for (const pt of trackPoints) m.line.addLatLng(pt);
+  if (info.pos) {
+    m.marker.setLatLng([info.pos.lat, info.pos.lon]).setIcon(mateIcon(info));
+    if (!map.hasLayer(m.marker)) m.marker.addTo(map);
+  }
+  m.line.bringToFront();
+}
+
+// Atualiza o "parado há X min" das outras pessoas.
+setInterval(() => {
+  for (const m of mates.values()) if (m.info.pos) m.marker.setIcon(mateIcon(m.info));
+  if (!$('#share-dialog').hidden) renderTeam();
+}, 30000);
+
+function ago(ts) {
+  const min = Math.floor((Date.now() - ts) / 60000);
+  return min < 1 ? 'agora' : `há ${min} min`;
+}
+
+function renderTeam() {
+  if (!search?.shared) return;
+  const btn = $('#team-status');
+  btn.textContent = `👥 ${mates.size + 1}${shareStatus === 'online' ? '' : ' · sem conexão'}`;
+  btn.classList.toggle('offline', shareStatus !== 'online');
+
+  const ul = $('#team-list');
+  ul.replaceChildren();
+  const me = { name: `${search.shared.name} (você)`, color: COLORS.track, status: tracking ? 'rastreando' : 'pausado' };
+  const rows = [me, ...[...mates.values()].map(({ info }) => ({
+    name: info.name,
+    color: info.color,
+    status: !info.pos ? 'ainda sem localização'
+      : info.tracking && Date.now() - info.pos.at < STALE_MS ? `procurando · ${ago(info.pos.at)}`
+        : `parado · visto ${ago(info.pos.at)}`,
+  }))];
+  for (const r of rows) {
+    const li = document.createElement('li');
+    li.innerHTML = '<span class="dot"></span><span class="who"></span><span class="when"></span>';
+    li.querySelector('.dot').style.background = r.color;
+    li.querySelector('.who').textContent = r.name;
+    li.querySelector('.when').textContent = r.status;
+    ul.appendChild(li);
+  }
+  $('#sync-status').textContent = shareStatus === 'online'
+    ? 'Conectado: as ruas marcadas aparecem para todos em poucos segundos.'
+    : 'Sem conexão com o servidor. Continue procurando: as ruas serão enviadas quando a internet voltar.';
+}
+
+function showShareSection(which) {
+  for (const id of ['share-create', 'share-join', 'share-active']) $(`#${id}`).hidden = id !== which;
+  $('#share-dialog').hidden = false;
+}
+
+function openShareDialog() {
+  if (search?.shared) {
+    $('#share-link').value = shareLink(search.shared.code);
+    renderTeam();
+    showShareSection('share-active');
+  } else {
+    $('#share-name').value = localStorage.getItem('buscapet:name') || '';
+    showShareSection('share-create');
+  }
+}
+
+$('#btn-share').addEventListener('click', openShareDialog);
+$('#team-status').addEventListener('click', openShareDialog);
+$('#btn-close-share').addEventListener('click', () => { $('#share-dialog').hidden = true; });
+
+function rememberName(input) {
+  const name = input.value.trim();
+  if (!name) {
+    input.focus();
+    toast('Digite seu nome para os outros saberem quem é você.');
+    return null;
+  }
+  try { localStorage.setItem('buscapet:name', name); } catch { /* sem armazenamento */ }
+  return name;
+}
+
+$('#btn-share-create').addEventListener('click', async () => {
+  const name = rememberName($('#share-name'));
+  if (!name) return;
+  const btn = $('#btn-share-create');
+  btn.disabled = true;
+  btn.textContent = 'Criando…';
+  try {
+    search.covered = net.coveredIds();
+    const res = await createShared(search, name);
+    search.shared = { code: res.code, pid: res.participant.id, name, color: res.participant.color };
+    search.areaVersion = 1;
+    saveNow();
+    connectShared();
+    if (tracking) share.setTracking(true);
+    openShareDialog();
+  } catch (err) {
+    toast(`Não consegui criar o link: ${err.message}`, 5000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Criar link da busca';
+  }
+});
+
+$('#btn-copy-link').addEventListener('click', async () => {
+  const input = $('#share-link');
+  try {
+    await navigator.clipboard.writeText(input.value);
+    toast('Link copiado.');
+  } catch {
+    input.select();
+    toast('Selecione e copie o link.');
+  }
+});
+
+$('#btn-send-link').addEventListener('click', async () => {
+  const url = $('#share-link').value;
+  const text = `Me ajude a procurar ${search.petName || 'meu animal'}! Abra o link para ver as ruas que faltam:`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'Busca Pet', text, url }); } catch { /* cancelado */ }
+  } else {
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener');
+  }
+});
+
+let joinCode = null;
+async function openJoinDialog(code, replacing) {
+  joinCode = code;
+  $('#join-name').value = localStorage.getItem('buscapet:name') || '';
+  $('#join-warning').hidden = !replacing;
+  $('#join-text').textContent = 'Carregando convite…';
+  $('#btn-join').disabled = true;
+  showShareSection('share-join');
+  try {
+    const snap = await fetchSnapshot(code);
+    const people = snap.participants.map((p) => p.name).join(', ');
+    $('#join-text').textContent = `Você foi convidado para procurar ${snap.petName || 'um animal perdido'}`
+      + `${people ? ` junto com ${people}` : ''}.`;
+    $('#btn-join').disabled = false;
+  } catch (err) {
+    $('#join-text').textContent = `Não consegui abrir o convite: ${err.message}`;
+  }
+}
+
+$('#btn-join-cancel').addEventListener('click', () => {
+  clearCodeFromUrl();
+  $('#share-dialog').hidden = true;
+});
+
+$('#btn-join').addEventListener('click', async () => {
+  const name = rememberName($('#join-name'));
+  if (!name) return;
+  const btn = $('#btn-join');
+  btn.disabled = true;
+  btn.textContent = 'Entrando…';
+  try {
+    const { participant, snapshot } = await joinShared(joinCode, name);
+    if (search) endSearchLocally();
+    search = {
+      version: 1,
+      petName: snapshot.petName,
+      center: snapshot.center,
+      radius: snapshot.radius,
+      includePaths: snapshot.includePaths,
+      coverRadius: snapshot.coverRadius,
+      ways: snapshot.ways,
+      covered: snapshot.covered,
+      track: [],
+      createdAt: Date.now(),
+      elapsedMs: 0,
+      areaVersion: snapshot.areaVersion,
+      shared: { code: joinCode, pid: participant.id, name, color: participant.color },
+    };
+    clearCodeFromUrl();
+    $('#share-dialog').hidden = true;
+    startSearch();
+    saveNow();
+    toast('Você entrou na busca. Toque em “Rastrear” e comece a andar.', 4000);
+  } catch (err) {
+    toast(`Não consegui entrar: ${err.message}`, 5000);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar na busca';
+  }
 });
 
 // ---------- Persistência ----------
@@ -627,18 +978,25 @@ function scheduleSave() {
 // ---------- Início ----------
 function init() {
   const saved = loadSearch();
-  if (saved && saved.ways && saved.center) {
+  const invite = codeFromUrl();
+  const hasSaved = saved && saved.ways && saved.center;
+  if (hasSaved) {
     search = saved;
     startSearch();
-    toast('Busca anterior retomada. Toque em “Rastrear” para continuar.');
   } else {
     showSetup();
+  }
+  if (invite && !(hasSaved && saved.shared?.code === invite)) {
+    openJoinDialog(invite, hasSaved);
+  } else {
+    if (invite) clearCodeFromUrl();
+    if (hasSaved) toast('Busca anterior retomada. Toque em “Rastrear” para continuar.');
   }
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   // Expõe estado para depuração no console.
-  window.buscaPet = { get net() { return net; }, get search() { return search; }, map };
+  window.buscaPet = { get net() { return net; }, get search() { return search; }, get share() { return share; }, map };
 }
 
 init();

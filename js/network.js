@@ -196,14 +196,25 @@ export class StreetNetwork {
    * Sugere o próximo destino: o trecho pendente mais próximo andando pelas ruas
    * (Dijkstra na malha). Retorna { path: [[lat,lon]...], distance, piece } ou null.
    */
-  suggestNext(latlon) {
+  suggestNext(latlon, avoid = [], avoidRadius = 120) {
     if (this.covered.size >= this.pieces.length) return null;
+    // Com outras pessoas na busca, evita mandar para ruas que estão bem ao lado delas.
+    if (avoid.length) {
+      const pts = avoid.map(this.proj.toXY);
+      const near = (piece) => pts.some((q) => dist(q, piece.mid) < avoidRadius);
+      const s = this._suggest(latlon, (piece) => !this.covered.has(piece.idx) && !near(piece));
+      if (s) return s;
+    }
+    return this._suggest(latlon, (piece) => !this.covered.has(piece.idx));
+  }
+
+  _suggest(latlon, isTarget) {
     const { toXY, toLatLon } = this.proj;
     const p = toXY(latlon);
     const start = this.nearestPiece(latlon, 200);
 
-    if (!start) return this._straightLineSuggestion(p);
-    if (!this.covered.has(start.idx)) {
+    if (!start) return this._straightLineSuggestion(p, isTarget);
+    if (isTarget(start)) {
       return { path: [latlon, toLatLon(start.mid)], distance: dist(p, start.mid), piece: start };
     }
 
@@ -223,7 +234,7 @@ export class StreetNetwork {
       if (d > distTo.get(node)) continue;
       for (const idx of this.adj.get(node)) {
         const piece = this.pieces[idx];
-        if (!this.covered.has(idx)) {
+        if (isTarget(piece)) {
           return this._buildPath(latlon, node, prev, piece, d);
         }
         const other = piece.na === node ? piece.nb : piece.na;
@@ -236,7 +247,7 @@ export class StreetNetwork {
       }
     }
     // Componente desconectado (ex.: ruas pendentes do outro lado de um rio sem ponte mapeada).
-    return this._straightLineSuggestion(p);
+    return this._straightLineSuggestion(p, isTarget);
   }
 
   _buildPath(latlon, endNode, prev, target, distance) {
@@ -252,11 +263,11 @@ export class StreetNetwork {
     return { path, distance: distance + target.len / 2, piece: target };
   }
 
-  _straightLineSuggestion(p) {
+  _straightLineSuggestion(p, isTarget) {
     let best = null;
     let bestD = Infinity;
     for (const piece of this.pieces) {
-      if (this.covered.has(piece.idx)) continue;
+      if (!isTarget(piece)) continue;
       const d = dist(p, piece.mid);
       if (d < bestD) {
         bestD = d;
