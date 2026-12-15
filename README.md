@@ -72,4 +72,4 @@ test/network.test.js  testes
 ## Créditos
 
 Dados das ruas © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
-Mapa base © [CARTO](https://carto.com/attributions). Mapa interativo com [Leaflet](https://leafletjs.com) (BSD-2).
+Mapa interativo com [Leaflet](https://leafletjs.com) (BSD-2).

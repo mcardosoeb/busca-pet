@@ -18,6 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 [hidden] { display: none !important; }
 
 #map { position: fixed; inset: 0; background: #eef0f2; }
+.leaflet-tile-pane { filter: saturate(.35) brightness(1.04); }
 
 button, select, input { font: inherit; color: inherit; }
 button {
